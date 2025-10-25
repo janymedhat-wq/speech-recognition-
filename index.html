@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hardware Noise Automation Engine Documentation</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load MathJax for LaTeX rendering -->
+    <script type="text/javascript" id="MathJax-script" async
+        src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
+    </script>
+    <script>
+        // Configuration to enable standard LaTeX delimiters \(...\) and \[...\]
+        MathJax = {
+            tex: {
+                inlineMath: [['\\(', '\\)']],
+                displayMath: [['\\[', '\\]']]
+            }
+        };
+        
+        // No custom theme colors in Tailwind config, we'll use CSS variables for theme switching
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        // Use the Inter font for titles, and monospaced font for body
+                        'title': ['Inter', 'sans-serif'],
+                        'mono': ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Define the default (Light) theme colors using CSS variables */
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #000000;
+            --secondary-bg: #f5f5f5; /* Off-white for section backgrounds */
+            --border-color: #000000;
+            --code-text: #000000; /* Pure Black for code in light mode */
+            --highlight-color: #059669; /* Emerald Green for emphasis */
+        }
+
+        /* Define the Dark theme colors */
+        [data-theme="dark"] {
+            --bg-color: #000000;
+            --text-color: #ffffff;
+            --secondary-bg: #111111; /* Dark gray/black for section backgrounds */
+            --border-color: #ffffff;
+            --code-text: #ffffff; /* Pure White for code in dark mode */
+            --highlight-color: #6ee7b7; /* Bright green for emphasis */
+        }
+
+        /* Apply the clean, monospaced font to the entire body and enable smooth transition */
+        body {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Courier New', monospace;
+            text-transform: uppercase;
+            line-height: 1.6;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            /* Smooth color transition for a clean theme change */
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+
+        /* Use variables for border colors */
+        .hr-separator {
+            border-top: 2px solid var(--border-color);
+        }
+        .code-block {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 2px solid var(--border-color);
+            padding: 1.5rem;
+            line-height: 1.5;
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+            background-color: var(--secondary-bg); /* Use secondary BG for code block */
+            color: var(--code-text); /* Code text color */
+        }
+
+        /* Custom scrollbar using theme variables */
+        .code-block::-webkit-scrollbar { width: 8px; }
+        .code-block::-webkit-scrollbar-thumb {
+            background-color: var(--border-color);
+            border-radius: 0;
+        }
+        .code-block::-webkit-scrollbar-track {
+            background-color: var(--secondary-bg);
+        }
+
+        /* Responsive Iframe container with a strong border for standard video */
+        .video-container {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 Aspect Ratio */
+            height: 0;
+            overflow: hidden;
+            max-width: 100%;
+            border: 4px solid var(--border-color);
+        }
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Responsive Video Grid for side-by-side display */
+        .video-grid {
+            display: grid;
+            grid-template-columns: 1fr; /* Stack on mobile */
+            gap: 2rem;
+        }
+        @media (min-width: 768px) { /* Tablet and Desktop */
+            .video-grid {
+                grid-template-columns: 1fr 1fr; /* Side-by-side */
+            }
+        }
+
+        /* Phone-sized video container (narrow and tall) */
+        .video-phone-size {
+            max-width: 300px; /* Constrain width */
+            margin: 0 auto; /* Center it */
+        }
+        .video-phone-size .video-container {
+            /* Set aspect ratio for phone screen (e.g., 9:16) */
+            padding-bottom: 177.77%; /* (16 / 9) * 100% = 177.77% */
+        }
+
+        /* Component and Text Styling */
+        .component-box {
+            padding: 0.5rem;
+            border: 4px solid var(--border-color);
+            background-color: var(--secondary-bg);
+            transition: background-color 0.5s ease;
+        }
+        .text-default {
+            color: var(--text-color);
+        }
+        .bg-default-button {
+            background-color: var(--border-color);
+            color: var(--bg-color);
+        }
+        .border-default {
+            border-color: var(--border-color);
+        }
+        .highlight-text {
+            color: var(--highlight-color);
+        }
+    </style>
+</head>
+<body data-theme="dark" class="min-h-screen p-6 sm:p-12 md:p-16">
+
+    <!-- Main Content Container (Centered and Max Width) -->
+    <div class="max-w-5xl mx-auto space-y-16 sm:space-y-24">
+
+        <!-- Header and Introduction Section (Enhanced for responsiveness) -->
+        <header class="text-center py-8">
+            <h1 class="font-title text-5xl sm:text-7xl md:text-8xl font-extrabold mb-10 tracking-widest leading-none text-default">
+                HARDWARE NOISE AUTOMATION
+            </h1>
+            <p class="text-base sm:text-lg leading-relaxed max-w-3xl mx-auto border-default border-t-2 border-b-2 py-5 px-2" style="color: var(--text-color); opacity: 0.7;">
+                THIS DOCUMENTATION DETAILS THE <b>SERIAL NOISE DETECTION PROJECT</b>. THE SYSTEM USES A MICROCONTROLLER TO DETECT \(\text{NOISE}\) AND TRIGGER DESKTOP ACTIONS VIA PYTHON SERIAL COMMUNICATION.
+            </p>
+        </header>
+
+        <!-- Navigation Links and Theme Toggle -->
+        <nav class="flex flex-wrap justify-center items-center space-x-4 sm:space-x-10 text-xl font-bold">
+            <a href="#code" class="p-3 hover:opacity-70 transition duration-300 ease-in-out hover:scale-105 active:scale-95 underline underline-offset-4" style="color: var(--text-color);">
+                CODE
+            </a>
+            <a href="#schematic" class="p-3 hover:opacity-70 transition duration-300 ease-in-out hover:scale-105 active:scale-95 underline underline-offset-4" style="color: var(--text-color);">
+                ARCHITECTURE
+            </a>
+            <a href="#video" class="p-3 hover:opacity-70 transition duration-300 ease-in-out hover:scale-105 active:scale-95 underline underline-offset-4" style="color: var(--text-color);">
+                DEMO VIDEOS
+            </a>
+            <a href="#learning" class="p-3 hover:opacity-70 transition duration-300 ease-in-out hover:scale-105 active:scale-95 underline underline-offset-4" style="color: var(--text-color);">
+                LEARNING
+            </a>
+            <!-- THEME TOGGLE BUTTON -->
+            <button id="themeToggleBtn" onclick="toggleTheme()" class="p-3 text-sm font-bold border-2 border-default transition duration-300 ease-in-out hover:scale-105 active:scale-95 hover:bg-opacity-80" style="color: var(--text-color); border-color: var(--border-color);">
+                DARK / LIGHT
+            </button>
+        </nav>
+
+        <!-- Horizontal Rule Separator -->
+        <hr class="hr-separator my-10">
+
+        <!-- CODE Section -->
+        <section id="code" class="p-2 sm:p-0">
+            <h2 class="text-3xl sm:text-4xl font-title font-extrabold tracking-widest mb-6 text-default">SOURCE CODE (PYTHON - SERIAL LISTENER)</h2>
+            <p class="text-gray-300 mb-6 text-center max-w-2xl mx-auto" style="color: var(--text-color); opacity: 0.7;">
+                THIS PYTHON SCRIPT LISTENS FOR A "NOISE" TRIGGER SENT FROM THE ARDUINO OVER A SERIAL PORT AND RANDOMLY OPENS A WEBSITE.
+            </p>
+
+            <div class="relative">
+                <button
+                    id="copyCodeBtn"
+                    class="absolute top-0 right-0 px-3 py-1 text-xs font-semibold transition duration-300 z-10 bg-default-button hover:opacity-80"
+                    onclick="copyCode()">
+                    COPY CODE
+                </button>
+                <div id="copyMessage" class="absolute top-0 right-24 text-sm opacity-0 transition-opacity duration-300" style="color: var(--text-color);">COPIED!</div>
+
+                <pre class="code-block"><code class="language-python" id="projectCode">import serial
+import time
+import webbrowser
+import random
+
+# ✅ your Arduino COM port
+PORT = "COM5"
+BAUD = 9600
+
+# 🌐 list of websites to open randomly
+websites = [
+    "https://www.youtube.com",
+    "https://www.google.com",
+    "https://www.spotify.com",
+    "https://openai.com",
+    "https://www.wikipedia.org",
+    "https://www.github.com",
+    "https://www.tesla.com",
+    "https://www.nvidia.com"
+]
+
+try:
+    # Initialize the serial connection
+    ser = serial.Serial(PORT, BAUD, timeout=1)
+    # Wait for the connection to fully initialize (important for Arduino resets)
+    time.sleep(3)
+    print(f"Listening for noise on {PORT} ...")
+
+    while True:
+        # Read the incoming serial line
+        line = ser.readline().decode(errors="ignore").strip()
+        if line:
+            print("From Arduino:", line)
+            # Check for the specific trigger word from the Arduino sketch
+            if "NOISE" in line:
+                chosen = random.choice(websites)
+                print(f"🎯 Sound detected! Opening: {chosen}")
+                # Open the selected website in the default browser
+                webbrowser.open(chosen)
+                time.sleep(5)  # Pause to prevent rapid, spamming browser openings
+
+except serial.SerialException:
+    print("⚠️  Serial port not found. Check if Arduino is connected.")
+except KeyboardInterrupt:
+    print("\n🛑 Stopped by user.")
+finally:
+    # Ensure the serial port is closed cleanly
+    try:
+        ser.close()
+    except:
+        pass
+</code></pre>
+            </div>
+        </section>
+
+        <!-- Horizontal Rule Separator -->
+        <hr class="hr-separator my-10">
+
+        <!-- ARCHITECTURE Section -->
+        <section id="schematic" class="p-2 sm:p-0">
+            <h2 class="text-3xl sm:text-4xl font-title font-extrabold tracking-widest mb-6 text-default">SYSTEM ARCHITECTURE</h2>
+            <p class="text-gray-300 mb-6 text-center max-w-2xl mx-auto" style="color: var(--text-color); opacity: 0.7;">
+                THIS HIGH-LEVEL ARCHITECTURE DIAGRAM SHOWCASES THE FLOW OF DATA FROM HARDWARE SENSING TO SOFTWARE EXECUTION.
+            </p>
+            <!-- Scrollable container for the Schematic Image/Sketch -->
+            <div class="component-box overflow-auto max-h-[600px] w-full">
+                <!-- Placeholder for an architecture diagram -->
+                <img
+                    src="skitch.png"
+                    alt="System Architecture Diagram for Voice Automation"
+                    class="w-auto h-auto min-w-full"
+                    onerror="this.onerror=null; this.src='https://placehold.co/800x600/111111/ffffff?text=ARCHITECTURE+FLOW+SKETCH+LOAD+FAILED%0A(MIC+--%3E+ARDUINO+--%3E+SERIAL+--%3E+PYTHON+--%3E+ACTION)'"
+                />
+            </div>
+            <ul class="list-none text-sm mt-8 text-gray-400 space-y-2 max-w-xl mx-auto">
+                <li class="border-b border-gray-800 pb-2" style="border-color: var(--border-color); opacity: 0.7;">
+                    <span class="font-bold text-default">Stage 1: Hardware Sensing:</span> Microphone module detects sound, triggers Arduino digital output.
+                </li>
+                <li class="border-b border-gray-800 pb-2" style="border-color: var(--border-color); opacity: 0.7;">
+                    <span class="font-bold text-default">Stage 2: Serial Transmission:</span> Arduino sends the \(\text{NOISE}\) string via \(\text{UART}\) protocol.
+                </li>
+                <li class="border-b border-gray-800 pb-2" style="border-color: var(--border-color); opacity: 0.7;">
+                    <span class="font-bold text-default">Stage 3: Python Listener:</span> The \(\text{pyserial}\) library reads the incoming \(\text{NOISE}\) signal.
+                </li>
+                <li class="border-b border-gray-800 pb-2" style="border-color: var(--border-color); opacity: 0.7;">
+                    <span class="font-bold text-default">Stage 4: Execution:</span> The \(\text{webbrowser}\) module randomly selects and opens a \(\text{URL}\).
+                </li>
+            </ul>
+        </section>
+
+        <!-- Horizontal Rule Separator -->
+        <hr class="hr-separator my-10">
+
+        <!-- VIDEO Section -->
+        <section id="video" class="p-2 sm:p-0">
+            <h2 class="text-3xl sm:text-4xl font-title font-extrabold tracking-widest mb-6 text-default">EXECUTION DEMONSTRATION (DUAL VIEW)</h2>
+            <p class="text-gray-300 mb-6 text-center max-w-3xl mx-auto" style="color: var(--text-color); opacity: 0.7;">
+                TWO SIMULTANEOUS DEMONSTRATIONS: THE MOBILE COMMAND INTERFACE (PHONE-SIZE) AND THE RESULTING AUTOMATION ON A DESKTOP SYSTEM (STANDARD VIEW).
+            </p>
+            
+            <div class="video-grid">
+                <!-- VIDEO 1: Phone-sized Demo (Narrow/Tall) -->
+                <div class="space-y-4 video-phone-size">
+                    <p class="text-center font-bold text-sm" style="color: var(--text-color); opacity: 0.8;">
+                        MOBILE COMMAND UI DEMO (9:16)
+                    </p>
+                    <div class="video-container">
+                        <!-- REPLACE THIS YOUTUBE URL WITH YOUR OWN VIDEO LINK -->
+                        <iframe
+                            src="mobile_demo.mp4"
+                            frameborder="0"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowfullscreen
+                            title="Mobile UI for Voice Commands"
+                            loading="lazy">
+                        </iframe>
+                    </div>
+                </div>
+
+                <!-- VIDEO 2: Standard Desktop Demo (Wide) -->
+                <div class="space-y-4">
+                    <p class="text-center font-bold text-sm" style="color: var(--text-color); opacity: 0.8;">
+                        DESKTOP AUTOMATION EXECUTION (16:9)
+                    </p>
+                    <div class="video-container">
+                        <!-- REPLACE THIS YOUTUBE URL WITH YOUR OWN VIDEO LINK -->
+                        <iframe
+                            src="desktop.mp4"
+                            frameborder="0"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowfullscreen
+                            title="Desktop Automation Result"
+                            loading="lazy">
+                        </iframe>
+                    </div>
+                </div>
+            </div>
+
+            <p class="mt-6 text-center text-xs" style="color: var(--text-color); opacity: 0.7;">
+                LEFT: THE AUDIO INPUT SOURCE. RIGHT: THE SYSTEM RESPONSE AND ACTION.
+            </p>
+        </section>
+
+        <!-- Horizontal Rule Separator -->
+        <hr class="hr-separator my-10">
+
+        <!-- LEARNING Section (Integrated into the minimalist design) -->
+        <section id="learning" class="p-2 sm:p-0">
+            <h2 class="text-3xl sm:text-4xl font-title font-extrabold tracking-widest mb-6 text-default">KEY LEARNING OUTCOMES</h2>
+            <p class="text-gray-300 mb-10 text-center max-w-3xl mx-auto" style="color: var(--text-color); opacity: 0.7;">
+                CORE CONCEPTS MASTERED DURING THE IMPLEMENTATION OF \(\text{SERIAL I/O}\) AND \(\text{HARDWARE-SOFTWARE INTEGRATION}\).
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Learning 1: Serial Communication Protocol -->
+                <div class="component-box p-5 border-l-4 border-l-yellow-500 hover:shadow-lg transition duration-300">
+                    <h4 class="text-xl font-bold mb-2 highlight-text">SERIAL COMMUNICATION PROTOCOL</h4>
+                    <p class="text-sm" style="color: var(--text-color);">
+                        MASTERING THE SETUP OF \(\text{UART}\) COMMUNICATION BETWEEN THE \(\text{ARDUINO}\) AND THE \(\text{PYTHON HOST}\), INCLUDING \(\text{BAUD RATE}\) SYNCHRONIZATION AND CONNECTION TIMEOUTS.
+                    </p>
+                </div>
+                <!-- Learning 2: Cross-Language I/O Handshaking -->
+                <div class="component-box p-5 border-l-4 border-l-red-500 hover:shadow-lg transition duration-300">
+                    <h4 class="text-xl font-bold mb-2 highlight-text">CROSS-LANGUAGE I/O HANDSHAKING</h4>
+                    <p class="text-sm" style="color: var(--text-color);">
+                        IMPLEMENTING RELIABLE \(\text{READLINE}\) AND \(\text{DECODING}\) OF SERIAL DATA IN PYTHON, AND ENSURING A CLEAN \(\text{CLOSE}\) OF THE \(\text{COM PORT}\) IN THE \(\text{FINALLY}\) BLOCK.
+                    </p>
+                </div>
+                <!-- Learning 3: Dynamic Browser Control -->
+                <div class="component-box p-5 border-l-4 border-l-blue-500 hover:shadow-lg transition duration-300">
+                    <h4 class="text-xl font-bold mb-2 highlight-text">DYNAMIC BROWSER CONTROL</h4>
+                    <p class="text-sm" style="color: var(--text-color);">
+                        UTILIZING THE PYTHON \(\text{WEBBROWSER}\) AND \(\text{RANDOM}\) LIBRARIES TO PERFORM AN \(\text{I/O}\) ACTION (OPENING A \(\text{URL}\)) IMMEDIATELY UPON RECEIVING A \(\text{HARDWARE TRIGGER}\).
+                    </p>
+                </div>
+                <!-- Learning 4: Robust Error Management -->
+                <div class="component-box p-5 border-l-4 border-l-green-500 hover:shadow-lg transition duration-300">
+                    <h4 class="text-xl font-bold mb-2 highlight-text">ROBUST ERROR MANAGEMENT</h4>
+                    <p class="text-sm" style="color: var(--text-color);">
+                        APPLYING \(\text{TRY/EXCEPT}\) BLOCKS TO GRACEFULLY HANDLE COMMON ISSUES LIKE \(\text{SERIAL PORT}\) DISCONNECTION (\(\text{SerialException}\)) AND USER INTERRUPTS (\(\text{KeyboardInterrupt}\)).
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Horizontal Rule Separator -->
+        <hr class="hr-separator my-10">
+
+        <!-- Footer -->
+        <footer class="text-center py-6 text-xs" style="color: var(--text-color); opacity: 0.7;">
+            <p>&copy; 2025 HARDWARE NOISE AUTOMATION PROJECT. DOCUMENTATION FOR EMBEDDED SYSTEMS AND SOFTWARE INTERFACING.</p>
+        </footer>
+    </div>
+
+    <!-- JavaScript for Theme Toggle and Copy Code functionality -->
+    <script>
+        // Set the initial theme based on localStorage or default to 'dark'
+        function setupTheme() {
+            // Default to dark mode as it fits the initial aesthetic
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            document.body.setAttribute('data-theme', savedTheme);
+                        
+            // Set button text initially
+            const currentTheme = document.body.getAttribute('data-theme');
+            const otherTheme = currentTheme === 'light' ? 'DARK' : 'LIGHT';
+            document.getElementById('themeToggleBtn').innerText = currentTheme.toUpperCase() + ' / ' + otherTheme;
+        }
+
+        // Toggle the theme between light and dark and save the preference
+        function toggleTheme() {
+            const currentTheme = document.body.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            document.body.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            document.getElementById('themeToggleBtn').innerText = newTheme.toUpperCase() + ' / ' + (currentTheme === 'light' ? 'DARK' : 'LIGHT');
+        }
+
+        // JavaScript for the Copy Code button functionality
+        function copyCode() {
+            const codeElement = document.getElementById('projectCode');
+            const codeToCopy = codeElement.innerText;
+            const copyMessage = document.getElementById('copyMessage');
+
+            // Use document.execCommand('copy') for better compatibility in iframe environments
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = codeToCopy;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+
+                // Show success message
+                copyMessage.classList.add('opacity-100');
+                setTimeout(() => {
+                    copyMessage.classList.remove('opacity-100');
+                }, 1500);
+
+            } catch (err) {
+                console.error('FAILED TO COPY TEXT: ', err);
+            }
+        }
+                
+        // Function to set up smooth scrolling for internal nav links
+        function setupSmoothScrolling() {
+            document.querySelectorAll('nav a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+
+                    const targetId = this.getAttribute('href');
+                    const targetElement = document.querySelector(targetId);
+
+                    if (targetElement) {
+                        // Use smooth behavior for scrolling
+                        targetElement.scrollIntoView({
+                            behavior: 'smooth'
+                        });
+                        // Optionally update URL hash without jumping (for bookmarks/history)
+                        if (history.pushState) {
+                            history.pushState(null, null, targetId);
+                        } else {
+                            window.location.hash = targetId;
+                        }
+                    }
+                });
+            });
+        }
+                
+        // Initialize all necessary scripts
+        function init() {
+            setupTheme();
+            setupSmoothScrolling();
+        }
+
+        // Run init on window load
+        window.onload = init;
+    </script>
+</body>
+</html>
